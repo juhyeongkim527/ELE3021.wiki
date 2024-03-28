@@ -1,2 +1,5 @@
-Welcome to the ELE3021 wiki!
+Welcome to my ELE3021 wiki!
 - [project01](https://github.com/juhyeongkim527/ELE3021/wiki/project01)
+- [project02](https://github.com/juhyeongkim527/ELE3021/wiki/project02)
+- [project03](https://github.com/juhyeongkim527/ELE3021/wiki/project03)
+
