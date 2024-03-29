@@ -35,4 +35,12 @@ $
 냥냥
 
 
+# Design
+
+# Implement
+
+# Trouble Shooting 
+
+# 마무리
+
 
