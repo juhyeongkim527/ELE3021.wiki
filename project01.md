@@ -96,6 +96,67 @@ xv6는 더 자세히 말하자면 실제로 Windows나 macOS 처럼 대중들에
 
 ### Process란 무엇일까 ?
 
+프로세스(process)는 프로그램 실행을 위한 정보를 담고 있는 자료 구조(Data Structure)입니다.
+
+모든 프로세스는 실행되기 위해서 메모리에 올라가야 하고 메모리에 저장된 프로세스의 Address Space는 아래 4가지 영역으로 구분됩니다.
+
+- 프로그램이 실행되기 위한 **program code**를 저장하는 **text section**
+- 컴파일 시점에서 결정되는 **global 변수**나 **static 변수**가 저장되는 **data section**
+- 컴파일 시점에서는 정해지지 않는 **function call(parameter, return address, local variables 등을 저장)**이나 **context switch(PC와 stack pointer와 같은 레지스터 값을 저장)**에서 사용되는 데이터를 저장하는 **Stack**
+- c언어의 `malloc()` 함수처럼 **dynamic allocation**에서 사용되는 데이터가 저장되는 **Heap**
+
+이미지로 표현하면 아래와 같습니다.
+
+<img width="324" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/23452e2f-5179-4234-981a-6da22e1e221f">
+
+그리고 위와 같은 Address Space 뿐만 아니라 Process의 실행에 필요한 정보들을 담고 있는 data structure를 **PCB(Process Control Block)** 라고 하며 PCB에는 아래와 같은 정보가 저장됩니다.
+
+- Process state
+- Program counter
+- CPU registers
+- CPU scheduling information
+- Memory-management information
+- Accounting Information
+- I/O status information
+
+그럼 프로세스에 대해서는 이제 대략적으로 이해가 됬을 것입니다.
+
+그럼 **process id(pid)** 는 무엇이고 왜 필요한 것일까요 ?
+
+위 질문은 프로세스가 어떻게 생성되는지 알아보면서 이해할 수 있습니다.
+
+모든 프로세스는 또 다른 프로세스에 의해 생성되고, 프로세스의 생성은 앞에서 설명했던 대표적인 시스템 콜 중 하나인 `fork()` 콜에 의해 이루어집니다.
+
+그래서 `fork()` 시스템 콜을 통해 프로세스를 생성한 주체가 되는 프로세스를 부모 프로세스(parent process)라고 하고, 부모 프로세스에서 생성된 프로세스를 자식 프로세스(child process)라고 합니다.
+
+그런데, 여기서 생성된 자식 프로세스는 부모 프로세스의 모든 정보(resource)를 완전히 복제하여 생성되기 때문에 `fork()` 콜로 생성 직후 둘을 구분할 수 없습니다.
+
+하지만, 대부분 새로 생성한 프로세스의 생성 목적이나 수행 목표는 부모 프로세스와 다르기 때문에 우리는 부모 프로세스와 자식 프로세스를 구분하고 서로 다르게 관리해야 합니다.
+
+이를 위해 **process identifier(pid)** 라는 것을 만들어 우리는 `fork()` 콜 직후 완전히 같은 부모 프로세스와 자식 프로세스를 구분할 수 있습니다. 
+
+`fork()`콜은 내부적으로 pid를 return 하는데, 자식 프로세스는 `0`을 return 받고, 부모 프로세스는 **자식 프로세스의 pid**를 return 받기 때문에 여기서 두 프로세스는 구분되게 됩니다.
+
+아래는 `fork()`콜을 통해 자식 프로세스를 생성하는 예시 코드입니다.
+
+<img width="835" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/01ce8592-4d42-4d7a-9c88-06b51782cbf0">
+
+위의 코드에서 `else if (pid == 0)`인 조건은 child process를 뜻하는 조건이기 때문에, 여기서 child process가 `execlp("/bin/ls", "ls", NULL);` 코드를 수행하게 되면 이제 부모 프로세스와 내용이 달라져 서로 분기하게 되는 것입니다.
+
+위의 설명을 통해 **프로세스가 무엇인지와 pid가 무엇인지** 이해할 수 있었을 것입니다.
+
+그럼 우리가 구현할 `getgpid()` 시스템 콜을 어떻게 구현해야 할지에 대해서도 계획해 볼 수 있습니다.
+
+먼저 조부모 프로세스의 pid를 알기 위해서는 현재 수행중인 프로세스의 pid와 부모 프로세스의 pid부터 알아야 할 것입니다. 
+
+부모 프로세스의 pid를 알 수 있다면, 해당 pid를 통해 한번 더 부모 프로세스의 pid를 알아내면 조부모 프로세스의 pid를 알아낼 수 있을 것이니까요.
+
+하지만, xv6에 구현되어 있는 시스템 콜이나 process의 정보를 담는 구조체(struct)를 알지 못하는 상태에서 pid를 알아내는 것은 매우 막막하게 느껴집니다.
+
+따라서, 리눅스 쉘의 명령어 중 디렉토리를 이동하는 `cd <directory name>` 명령어를 통해 첫번째 lab에서 install한 xv6가 위치하는 directory인 `xv6-public`로 이동해서 현재 디렉토리의 파일 list를 보여주는 `ls` 명령어를 입력해보겠습니다. (실습 환경은 리눅스 배포판 중 하나인 Ubuntu 20.04 버전이므로 해당 쉘 명령어를 입력할 수 있습니다.)
+
+아래는 `xv6-public` 디렉토리로 이동한 후 `ls` 명령어를 입력한 결과입니다.
+
 
 
 # Implement
