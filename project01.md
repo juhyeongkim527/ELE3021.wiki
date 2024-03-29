@@ -338,16 +338,33 @@ struct proc *parent;         // Parent process
 
 3. 그럼 마지막으로 조부모 프로세스를 저장하기 위해 `struct proc *gparentproc = parentproc->parent;`를 통해 앞에서 구한 parent process의 parent process를 저장합니다.
 
-4. 이제 조부모 프로세스까지 구했으니 `struct proc` 구조체에 존재하는 `int pid`를 통해 조부모 프로세스의 pid를 구해와서 return 해주면 `gpid`를 return 하는 system call을 구현할 수 있을 것입니다. 
+4. 이제 조부모 프로세스까지 구했으니 `struct proc` 구조체에 존재하는 `int pid`를 통해 조부모 프로세스의 pid를 구해와서 return 해주면 `gpid`를 return 하는 system call을 구현할 수 있을 것입니다. 해당 코드는 `return gparentproc->pid;`와 같습니다.
 
+Implement 파트 이전에 구현 계획을 설립하며 간단히 바로 `getgpid()` 시스템콜을 구현할 수 있었습니다. 해당 코드들을 모아보면 아래와 같습니다.
 
+```
+// current process
+struct proc* curproc = myproc();
+  
+// parent process 
+struct proc* parentproc = curproc->parent;
+  
+// grand-parent process
+struct proc* gparentproc = parentproc->parent;
 
+// return gpid
+return gparentproc->pid;
+```
 
+그럼 이제 시스템 콜 내부 구현 로직은 끝났으니, xv6에서 시스템 콜이 어떻게 구현되어 있는지 `syscall.c`, `syscall.h`, `sysfile.c`, `sysproc.c` 들을 살펴보며 알아보겠습니다. 
 
+참고로 `sysfile.c` 파일은 확인했을 때, 해당 파일은 I/O와 같은 system call이 작성된 파일로 해당 파일은 **process**와 관련된 해당 프로젝트에 직접적인 관련이 크지 않고 아래에서 살펴볼 `syscall.c`, `syscall.h`, `sysproc.c`에서 xv6의 system call 구현에 대해 충분히 알아볼 수 있으므로 넘어가도록 하겠습니다.
 
+## `syscall.c`, `syscall.h`
 
+## `sysproc.c`
 
-
+## 유저 프로그램 구현 계획
 
 
 # Implement
