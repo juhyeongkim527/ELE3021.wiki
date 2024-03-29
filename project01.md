@@ -102,7 +102,7 @@ xv6는 더 자세히 말하자면 실제로 Windows나 macOS 처럼 대중들에
 
 - 프로그램이 실행되기 위한 **program code**를 저장하는 **text section**
 - 컴파일 시점에서 결정되는 **global 변수**나 **static 변수**가 저장되는 **data section**
-- 컴파일 시점에서는 정해지지 않는 **function call(parameter, return address, local variables 등을 저장)**이나 **context switch(PC와 stack pointer와 같은 레지스터 값을 저장)**에서 사용되는 데이터를 저장하는 **Stack**
+- 컴파일 시점에서는 정해지지 않는 **function call(parameter, return address, local variables 등을 저장)** 이나 **context switch(PC와 stack pointer와 같은 레지스터 값을 저장)** 에서 사용되는 데이터를 저장하는 **Stack**
 - c언어의 `malloc()` 함수처럼 **dynamic allocation**에서 사용되는 데이터가 저장되는 **Heap**
 
 이미지로 표현하면 아래와 같습니다.
@@ -156,6 +156,136 @@ xv6는 더 자세히 말하자면 실제로 Windows나 macOS 처럼 대중들에
 따라서, 리눅스 쉘의 명령어 중 디렉토리를 이동하는 `cd <directory name>` 명령어를 통해 첫번째 lab에서 install한 xv6가 위치하는 directory인 `xv6-public`로 이동해서 현재 디렉토리의 파일 list를 보여주는 `ls` 명령어를 입력해보겠습니다. (실습 환경은 리눅스 배포판 중 하나인 Ubuntu 20.04 버전이므로 해당 쉘 명령어를 입력할 수 있습니다.)
 
 아래는 `xv6-public` 디렉토리로 이동한 후 `ls` 명령어를 입력한 결과입니다.
+
+<img width="744" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/925a0334-162d-43a2-a26b-c744fc4ee9d9">
+
+위 결과를 살펴보면 뭔가 **process**와 관련된 코드와 데이터가 저장된 파일일 것이라고 예상되는 `proc.c`, `proc.h` 파일이 존재하고, **system call**과 관련된 코드와 데이터가 저장된 파일일 것이라고 예상되는 `syscall.c`, `syscall.h`, `sysfile.c`, `sysproc.c` 파일이 존재합니다.
+
+이제 이 파일에서 우리가 구현할 `getgpid()` 시스템 콜에 도움을 줄 수 있는 함수나 필요한 데이터가 있는지 하나씩 살펴보겠습니다.
+
+## `proc.c`
+
+먼저, `proc.c` 파일을 보면 process에 관한 여러 함수가 존재합니다. 특히 그 중 아래와 같이 우리가 위에서 프로세스와 함께 설명했던 `fork()` 시스템 콜을 구현하는데 필요한 `int fork(void){...}` 함수가 존재합니다. 
+```
+int
+fork(void)
+{
+  int i, pid;
+  struct proc *np;
+  struct proc *curproc = myproc();
+
+  // Allocate process.
+  if((np = allocproc()) == 0){
+    return -1;
+  }
+
+  // Copy process state from proc.
+  if((np->pgdir = copyuvm(curproc->pgdir, curproc->sz)) == 0){
+    kfree(np->kstack);
+    np->kstack = 0;
+    np->state = UNUSED;
+    return -1;
+  }
+  np->sz = curproc->sz;
+  np->parent = curproc;
+  *np->tf = *curproc->tf;
+
+  // Clear %eax so that fork returns 0 in the child.
+  np->tf->eax = 0;
+
+  for(i = 0; i < NOFILE; i++)
+    if(curproc->ofile[i])
+      np->ofile[i] = filedup(curproc->ofile[i]);
+  np->cwd = idup(curproc->cwd);
+
+  safestrcpy(np->name, curproc->name, sizeof(curproc->name));
+
+  pid = np->pid;
+
+  acquire(&ptable.lock);
+
+  np->state = RUNNABLE;
+
+  release(&ptable.lock);
+
+  return pid;
+}
+```
+
+해당 함수를 보면 우리가 위에서 설명했듯이 `pid`를 return 하는 구조를 가지고 있습니다. 여기서 제가 주목한 코드는 `struct proc *curproc = myproc();` 입니다.
+
+해당 코드에서 알 수 있는 정보는 process의 정보를 담고 있을 것이라고 예상되는 `sturct proc`라는 구조체가 존재하며, 이 구조체를 가리키는 포인터 변수(`struct proc *curproc`)를  `myproc()` 함수로 return 받는 것을 보아 `myproc()` 함수는 현재 수행중인 프로세스의 정보를 담고 있는 `struct proc` 구조체의 포인터를 return 하는 것으로 추측해볼 수 있습니다.
+
+예상하기에 `struct` 변수는 많은 c언어 소스 코드에서 헤더 파일에 위치하는 경우가 많을 것이기에 `proc.h` 파일에 존재할 것이라고 예상해볼 수 있고, `myproc()` 함수가 `proc.c` 소스 코드 내부에 있는지 한번 확인해보니 아래와 같이 `myproc()` 함수가 해당 소스 코드 내부에 존재함을 확인할 수 있습니다.
+
+```
+// Disable interrupts so that we are not rescheduled
+// while reading proc from the cpu structure
+struct proc*
+myproc(void) {
+  struct cpu *c;
+  struct proc *p;
+  pushcli();
+  c = mycpu();
+  p = c->proc;
+  popcli();
+  return p;
+}
+```
+
+해당 함수는 앞에서 보았듯이 `struct proc *`를 return 하는 것으로 알 수 있고, 함수 바로 위의 주석을 해석해보면 **"cpu structure에서 process를 읽어오는 동안 cpu의 reschedul을 하지 않기 위해 interrupts를 Disable 한다."** 라고 해석해 볼 수 있습니다.
+
+cpu에서 현재 수행중인 process의 정보를 읽어와야 하는데 이때 interrupt가 발생하여 context switch를 통해 다른 process로 이동한다면(cpu reschedul), 현재 process의 정보가 아닌 다른 process의 정보를 읽어올 수 있기 때문에 interrupt를 Disable 한다고 이해하였습니다.
+
+이 주석을 통해 해당 함수의 수행을 예상해보면, 
+먼저 `struct cpu *c;` 코드에서 process의 정보를 저장하는 `struct proc` 처럼 **cpu의 정보를 저장하는** `struct cpu`가 존재함을 알 수 있습니다.
+
+그리고  `pushcli();`를 통해 interrupt를 Disable하고, `mycpu()` 함수를 통해 `myproc()` 함수와 비슷하게 현재 cpu 정보를 담고 있는 `struct cpu`를 가리키는 포인터를 return 하는 것으로 예상할 수 있고,
+  
+`p = c->proc;` 코드에서 `struct cpu` 구조체 내부에는 `struct proc * proc` 변수가 존재함을 알 수 있고 이를 p 변수에 대입하게 됩니다. 
+
+따라서, 해당 코드의 수행이 끝나면 `p` 변수는 현재 수행중인 프로세스를 가리킬 것입니다.
+
+그리고 `popcli();`를 통해 Disable된 interrupt를 다시 able한 상태로 복원하고 현재 프로세스의 정보가 저장된 `struct proc * p`를 return하게 됩니다.
+
+그리고 바로 위에 아래와 같이 `mycpu()` 함수도 존재하는데,
+
+```
+// Must be called with interrupts disabled to avoid the caller being
+// rescheduled between reading lapicid and running through the loop.
+struct cpu*
+mycpu(void)
+{
+  int apicid, i;
+  
+  if(readeflags()&FL_IF)
+    panic("mycpu called with interrupts enabled\n");
+  
+  apicid = lapicid();
+  // APIC IDs are not guaranteed to be contiguous. Maybe we should have
+  // a reverse map, or reserve a register to store &cpus[i].
+  for (i = 0; i < ncpu; ++i) {
+    if (cpus[i].apicid == apicid)
+      return &cpus[i];
+  }
+  panic("unknown apicid\n");
+}
+```
+
+주석을 보면 `lapicid()` 함수를 호출 중에 caller가 reschedul 되는 것을 피하기 위해 interrupt를 disable한 상태에서 call을 하라고 되어있는데, 이를 통해 `pushcli()` 함수와 `popcli()` 함수에 대해 더욱 더 앞에서 했던 예상이 확실해짐을 알 수 있습니다.
+
+그럼 이제 `myproc()` 함수는 현재 수행 중인 process의 정보를 담은 구조체 포인터를 return하는 함수라고 예상한 것을 확실시 한 후 `proc.h` 파일에서 `struct proc`와 `struct cpu` 구조체를 살펴보도록 하겠습니다.
+
+## `proc.h`
+
+
+
+
+
+
+
+
+
 
 
 
