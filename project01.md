@@ -278,6 +278,67 @@ mycpu(void)
 
 ## `proc.h`
 
+해당 파일을 열어보면, 아래와 같이 우리가 예상했던 `struct cpu`와 `struct proc` 구조체가 존재함을 확인할 수 있습니다.
+
+```
+// Per-CPU state
+struct cpu {
+  uchar apicid;                // Local APIC ID
+  struct context *scheduler;   // swtch() here to enter scheduler
+  struct taskstate ts;         // Used by x86 to find stack for interrupt
+  struct segdesc gdt[NSEGS];   // x86 global descriptor table
+  volatile uint started;       // Has the CPU started?
+  int ncli;                    // Depth of pushcli nesting.
+  int intena;                  // Were interrupts enabled before pushcli?
+  struct proc *proc;           // The process running on this cpu or null
+};
+
+...
+
+// Per-process state
+struct proc {
+  uint sz;                     // Size of process memory (bytes)
+  pde_t* pgdir;                // Page table
+  char *kstack;                // Bottom of kernel stack for this process
+  enum procstate state;        // Process state
+  int pid;                     // Process ID
+  struct proc *parent;         // Parent process
+  struct trapframe *tf;        // Trap frame for current syscall
+  struct context *context;     // swtch() here to run process
+  void *chan;                  // If non-zero, sleeping on chan
+  int killed;                  // If non-zero, have been killed
+  struct file *ofile[NOFILE];  // Open files
+  struct inode *cwd;           // Current directory
+  char name[16];               // Process name (debugging)
+};
+
+// Process memory is laid out contiguously, low addresses first:
+//   text
+//   original data and bss
+//   fixed-size stack
+//   expandable heap
+```
+
+`struct cpu`에서 우리가 주목할 점은 `struct proc *proc;           // The process running on this cpu or null` 코드입니다.
+
+우리가 앞에서 `proc.c` 파일을 보며 예상했듯이 `struct cpu`에는 **현재 cpu에서 running 중인 process가 저장된 `struct proc *proc`가 존재한다는 것을 확인할 수 있고,
+
+앞에서 예상했듯이 `struct proc`는 process의 다양한 정보를 담고 있는 구조체임을 확인할 수 있고, 아래와 같이 여기에는 현재 프로세스의 **pid와 parent process의 정보**가 존재함을 알 수 있습니다.
+
+```
+int pid;                     // Process ID
+struct proc *parent;         // Parent process
+```
+
+이제 우리가 구현할 `getgpid()` 시스템 콜에 대한 충분한 구현 계획을 설립할 수 있는 단계가 되었습니다.
+
+1. 먼저, 현재 process의 정보를 담고 있는 `struct proc` 구조체를 가리키는 point 변수(`struct proc * p)를 return하는 함수인 `myproc()` 를 호출하여 현재 process의 정보를 저장합니다. 
+
+2. 현재 process의 정보를 저장하는 코드를 작성하면 `struct proc *curproc = myproc();` 로 작성할 수 있고, parent process는 `sturct proc`에 `struct proc * parent*가 존재하기 때문에, 이를 통해 접근할 수 있기 때문에 `struct proc *parentproc = curproc->parent;`로 저장할 수 있습니다.
+
+3. 그럼 마지막으로 조부모 프로세스를 저장하기 위해 `struct proc *gparentproc = parentproc->parent;`를 통해 앞에서 구한 parent process의 parent process를 저장합니다.
+
+4. 이제 조부모 프로세스까지 구했으니 `struct proc` 구조체에 존재하는 `int pid`를 통해 조부모 프로세스의 pid를 구해와서 return 해주면 `gpid`를 return 하는 system call을 구현할 수 있을 것입니다. 
 
 
 
