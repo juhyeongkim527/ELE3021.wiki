@@ -1,6 +1,6 @@
 # Introduce 
 
-**Project 01** 에서는 **xv6** Operating Systems 에서 **system call**에 대해 더 자세히 이해하기 위해, parent process의 parent process인 grandparent process를 출력하는 `getgpid()` 시스템 콜을 구현하는 것을 목표로 합니다. 
+**Project 01** 에서는 **xv6** Operating Systems 에서 **system call**에 대해 더 자세히 이해하기 위해, 부모 프로세스(parent process)의 부모 프로세스인 조부모 프로세스(grand-parent process)를 출력하는 `getgpid()` 시스템 콜을 구현하는 것을 목표로 합니다. 
 
 해당 `getgpid()` 시스템 콜은 유저 프로그램에서 사용될 수 있어야 합니다.   
 
@@ -20,7 +20,7 @@ My gpid is 1
 $
 ```
 
-다음에 이어질 Wiki의 목차에 대해 간단히 설명하고 넘어가도록 하겠습니다.
+Wiki의 목차에 대해 간단히 설명하고 넘어가도록 하겠습니다.
 
 **Design** 파트에서는 이번 프로젝트에서 유저 프로그램을 구현하기 위해 앞에서 설명했던 조건에 대해 어떻게 해당 `getgpid()` 시스템 콜을 구현할 것이고, 이 시스템 콜을 어떻게 유저 프로그램에서 사용할 수 있을지에 대한 구현 계획에 대해 설명하도록 하겠습니다.
 
@@ -90,7 +90,7 @@ xv6는 더 자세히 말하자면 실제로 Windows나 macOS 처럼 대중들에
 
 # Design
 
-이번 프로젝트에서 구현할 시스템 콜인 `getgpid()`는 부모 프로세스의 부모 프로세스인 조부모 프로세스의 프로세스 id를 출력하는 시스템 콜입니다. 
+이번 프로젝트에서 구현할 시스템 콜인 `getgpid()`는 부모 프로세스의 부모 프로세스인 조부모 프로세스의 process id(pid)를 출력하는 시스템 콜입니다. 
 
 먼저 이 시스템 콜을 구현하고 사용하기 위해서는 **"process"** 와 **"process id"** 는 무엇인지 알아야 합니다.
 
