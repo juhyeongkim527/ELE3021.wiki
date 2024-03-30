@@ -362,7 +362,128 @@ xv6에서 시스템 콜이 어떻게 구현되어 있는지 `syscall.c`, `syscal
 
 참고로 `sysfile.c` 파일은 확인했을 때, 해당 파일은 I/O와 같은 system call이 작성된 파일로 해당 파일은 **process**와 관련된 해당 프로젝트에 직접적인 관련이 크지 않고 아래에서 살펴볼 `syscall.c`, `syscall.h`, `sysproc.c`에서 xv6의 system call 구현에 대해 충분히 알아볼 수 있으므로 넘어가도록 하겠습니다.
 
-## `syscall.c`, `syscall.h`
+## `syscall.h`
+
+먼저, `syscall.h` 파일을 살펴보겠습니다. 해당 파일을 살펴보면 아래와 같은 코드가 작성되어 있고, 주석으로 *""시스템 콜 번호들"** 이라고 쓰여있습니다.
+
+'''
+// System call numbers
+#define SYS_fork    1
+#define SYS_exit    2
+#define SYS_wait    3
+#define SYS_pipe    4
+#define SYS_read    5
+#define SYS_kill    6
+#define SYS_exec    7
+#define SYS_fstat   8
+#define SYS_chdir   9
+#define SYS_dup    10
+#define SYS_getpid 11
+#define SYS_sbrk   12
+#define SYS_sleep  13
+#define SYS_uptime 14
+#define SYS_open   15
+#define SYS_write  16
+#define SYS_mknod  17
+#define SYS_unlink 18
+#define SYS_link   19
+#define SYS_mkdir  20
+#define SYS_close  21
+'''
+
+system call은 위 파일에서 볼 수 있듯이 각 시스템 콜에 할당된 번호(number)에 따라 호출되는데, 일단 이 자세한 과정은 Implement 파트에서 알아보겠습니다.
+
+해당 파일을 통해 우리는 `getgpid()`시스템 콜을 등록할 때, `syscall.h` 파일에 매크로를 통해 `#define SYS_getgpid 22` 과 같이 우리가 정의한 `getgpid()` 시스템 콜의 번호를 마지막으로 사용한 21번 바로 뒤의 번호인 22번으로 지정해주면 되겠다고 계획할 수 있습니다.
+
+## `syscall.c`
+
+이제, `syscall.c` 파일을 살펴봅시다. `syscall.c`에는 아래의 코드 뿐만 아니라 위에 많은 함수들이 존재하는데 해당 함수들의 주석을 읽어보면 systemm call을 위해 argument를 fetch해서 관리하는 것으로 이해할 수 있었습니다.
+
+일단 해당 함수들은 이정도로 이해하고 나중에 중요하게 쓰이는 때가 오면 Implement에서 다시 더 깊이 설명하도록 하겠습니다. 
+
+제가 주목한 코드는 아래의 부분입니다.
+
+```
+extern int sys_chdir(void);
+extern int sys_close(void);
+extern int sys_dup(void);
+extern int sys_exec(void);
+extern int sys_exit(void);
+extern int sys_fork(void);
+extern int sys_fstat(void);
+extern int sys_getpid(void);
+extern int sys_kill(void);
+extern int sys_link(void);
+extern int sys_mkdir(void);
+extern int sys_mknod(void);
+extern int sys_open(void);
+extern int sys_pipe(void);
+extern int sys_read(void);
+extern int sys_sbrk(void);
+extern int sys_sleep(void);
+extern int sys_unlink(void);
+extern int sys_wait(void);
+extern int sys_write(void);
+extern int sys_uptime(void);
+
+static int (*syscalls[])(void) = {
+[SYS_fork]    sys_fork,
+[SYS_exit]    sys_exit,
+[SYS_wait]    sys_wait,
+[SYS_pipe]    sys_pipe,
+[SYS_read]    sys_read,
+[SYS_kill]    sys_kill,
+[SYS_exec]    sys_exec,
+[SYS_fstat]   sys_fstat,
+[SYS_chdir]   sys_chdir,
+[SYS_dup]     sys_dup,
+[SYS_getpid]  sys_getpid,
+[SYS_sbrk]    sys_sbrk,
+[SYS_sleep]   sys_sleep,
+[SYS_uptime]  sys_uptime,
+[SYS_open]    sys_open,
+[SYS_write]   sys_write,
+[SYS_mknod]   sys_mknod,
+[SYS_unlink]  sys_unlink,
+[SYS_link]    sys_link,
+[SYS_mkdir]   sys_mkdir,
+[SYS_close]   sys_close,
+};
+
+void
+syscall(void)
+{
+  int num;
+  struct proc *curproc = myproc();
+
+  num = curproc->tf->eax;
+  if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {
+    curproc->tf->eax = syscalls[num]();
+  } else {
+    cprintf("%d %s: unknown sys call %d\n",
+            curproc->pid, curproc->name, num);
+    curproc->tf->eax = -1;
+  }
+}
+```
+
+해당 부분을 살펴보면 `extern`을 통해 반환형이 `int`인 여러 **system call**을 해당 파일에서 사용하기 위해 가져오는 것을 볼 수 있습니다.
+
+여기서 우리가 등록할 `getgpid()` 시스템 콜도 `sys_getgpid()` 형식으로 어떤 파일에 작성하여 해당 `syscall.c` 파일에 `extern int sys_getgpid(void);` 코드를 등록해주면 되겠다는 계획을 할 수 있습니다.
+
+바로 아래의 코드를 보면, `int` 형을 반환하고 `argument`를 받지 않는 `void` 타입의 함수를 가리키는 포인터를 `array` 타입으로 선언하는 `static int (*syscalls[])(void)` 변수가 보입니다. 
+
+해당 `array`는 index에 따라 위에서 `extern` 해온 함수들을 저장하는데, 예를 들어서 보면 `[SYS_fork]    sys_fork,` 처럼 `[SYS_fork]` index에 `sys_fork` 함수를 저장하는 것을 볼 수 있습니다.
+
+여기서 `SYS_fork`는 위에 `syscall.h`에서 매크로로 정의되어 있듯이 **system call numbers** 인데, 여기서는 해당 번호가 index로 쓰이는 것을 알 수 있습니다. 
+
+확인해보면 `syscall.c` 파일에 `#include "syscall.h"`로 해당 헤더 파일을 include 하는 것을 알 수 있습니다.
+
+그럼 우리도 여기서 똑같이 우리가 등록할 `sys_getgpid` 시스템 콜을 앞에서 등록하려고 계획했던 `#define SYS_getgpid 22`에 따라 해당 `syscalls` 함수 포인터 배열에 추가하면 되겠다고 계획할 수 있습니다.
+
+`[SYS_getgpid] sys_getgpid,`가 해당 코드가 될 것입니다.
+
+그럼 이제 
 
 ## `sysproc.c`
 
