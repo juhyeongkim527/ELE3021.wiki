@@ -594,10 +594,10 @@ sys_getgpid(void)
 
 그럼 유저 프로그램에 해당 시스템 콜을 어떻게 등록해야 할지에 대해 계획해보도록 하겠ㅅ브니다.
 
-# `user.h`
+## `user.h`
 
 
-# `usys.S`
+## `usys.S`
 
 
 # Implement
