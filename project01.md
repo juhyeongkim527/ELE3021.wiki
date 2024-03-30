@@ -391,7 +391,7 @@ xv6에서 시스템 콜이 어떻게 구현되어 있는지 `syscall.c`, `syscal
 #define SYS_close  21
 ```
 
-system call은 위 파일에서 볼 수 있듯이 각 시스템 콜에 할당된 번호(number)에 따라 호출되는데, 일단 이 자세한 과정은 Implement 파트에서 알아보겠습니다.
+system call은 위 파일에서 볼 수 있듯이 각 시스템 콜에 할당된 번호(number)에 따라 호출되는데, 일단 이 내용에 대해서는 조금 더 자세히 `usys.S` 파일을 설명하며 알아보도록 하겠습니다.
 
 해당 파일을 통해 우리는 `getgpid()`시스템 콜을 등록할 때, `syscall.h` 파일에 매크로를 통해 `#define SYS_getgpid 22` 과 같이 우리가 정의한 `getgpid()` 시스템 콜의 번호를 마지막으로 사용한 21번 바로 뒤의 번호인 22번으로 지정해주면 되겠다고 계획할 수 있습니다.
 
@@ -399,7 +399,7 @@ system call은 위 파일에서 볼 수 있듯이 각 시스템 콜에 할당된
 
 이제, `syscall.c` 파일을 살펴봅시다. `syscall.c`에는 아래의 코드 뿐만 아니라 위에 많은 함수들이 존재하는데 해당 함수들의 주석을 읽어보면 systemm call을 위해 argument를 fetch해서 관리하는 것으로 이해할 수 있었습니다.
 
-일단 해당 함수들은 이정도로 이해하고 나중에 중요하게 쓰이는 때가 오면 Implement에서 다시 더 깊이 설명하도록 하겠습니다. 
+일단 해당 함수들은 이정도로 이해하고 나중에 중요하게 쓰이는 때가 오면 Implement나 다음 프로젝트에서 다시 더 깊이 설명하도록 하겠습니다. 
 
 제가 주목한 코드는 아래의 부분입니다. 세 부분으로 나누어서 설명하도록 하겠습니다.
 
@@ -521,7 +521,11 @@ struct trapframe {
 ```
 으로 수많은 register의 정보들을 담고 있는 것을 볼 수 있고, 주석을 살펴보면, **"하드웨어나 `trapasm.S`에 의해 스택에 built되는 trap frame의 레이아웃이고 이는 `trap()` 함수에 전달된다."** 라고 되어있습니다.
 
-**"trap"** 에 대해서는 Implement에서 자세히 살펴보고, 여기서는 레지스터의 정보를 저장하는 구조체라고 생각한 다음 원래 보고 있었던 `syscall` 함수에 대해 보면, 앞에서 보던 코드에서는 `num`에 현재 `trapframe`의 `eax`값을 저장합니다.
+**"trap"** 에 대해서는 뒤에서 `usys.S` 파일에 대해 설명하면서 더 자세히 살펴보겠습니다. 
+
+여기서는 `trapframe`을 일단 레지스터의 정보를 저장하는 구조체라고 생각한 다음, 원래 보고 있었던 `syscall` 함수에 대해 다시 집중해서 보도록 하겠습니다.
+
+앞에서 보던 코드에서는 `num`에 현재 `trapframe`에 저장된 레지스터 중 하나인 `eax`값을 저장합니다.
 
 그리고, `if(num > 0 && num < NELEM(syscalls) && syscalls[num])` 조건을 만족하면, 우리가 위에서 정의했던 `syscalls` 함수 포인터의 `num` index에 저장된 함수를 가리키는 포인터를 `eax`에 대입함을 알 수 있습니다.
 
@@ -536,7 +540,7 @@ struct trapframe {
 
 이를 통해 `num`에 저장된 `eax`는 우리가 `syscall.h`에서 정의한 **system call numbers**이고, 해당 number에 해당되는 시스템콜의 주소를 다시 `eax`에 대입한다는 것을 알 수 있습니다. 
 
-그럼 더 자세한 시스템 콜 호출에 대한 내용은 Implement 파트에서 알아보고 해당 파일을 통해 우리가 `getgpid()` 시스템 콜을 어떻게 등록해야 할지에 대해 계획할 수 있었습니다.
+그럼 이에 대한 시스템 콜 호출 내용 또한 뒤의 `usys.S` 파일에 대해 설명하며 조금 더 자세히 알아보고, 이제 해당 파일을 통해 우리가 `getgpid()` 시스템 콜을 어떻게 등록해야 할지에 대해 계획할 수 있었습니다.
 
 ## `sysproc.c`
 
@@ -598,10 +602,105 @@ sys_getgpid(void)
 
 ## `usys.S`
 
-해당 
+해당 파일의 내용을 살펴보며 우리가 등록한 시스템 콜이 유저 프로그램에서 어떻게 호출될 수 있는지에 대해 자세히 알아보고, 유저 프로그램에서 시스템 콜을 호출하기 위한 구현 계획을 세워보겠습니다.
+
+```
+#include "syscall.h"
+#include "traps.h"
+
+#define SYSCALL(name) \
+  .globl name; \
+  name: \
+    movl $SYS_ ## name, %eax; \
+    int $T_SYSCALL; \
+    ret
+
+SYSCALL(fork)
+SYSCALL(exit)
+...
+SYSCALL(uptime)
+```
+
+이렇게 해당 파일에서는 `syscall.h` 와 `traps.h` 헤더 파일들을 include하고 매크로로 어셈블리 코드를 등록해두었습니다.
+
+매크로에 등록된 어셈블리 코드에 대해 분석해보도록 하겠습니다.
+
+해당 매크로에 `name`이라는 argument를 전달하면 어셈블리 코드가 정의됩니다.
+
+예를 들어서, `SYSCALL(fork)`를 기준으로 해당 매크로는 어떤 어셈블리 코드를 생성하는지 아래에서 확인하며 분석해보도록 하겠습니다.
+
+```
+.globl fork;
+fork:
+  movl $SYS_fork, %eax;
+  int $T_SYSCALL;
+  ret
+```
+
+이렇게 `name`에 `fork`가 들어오게 되면 `eax` 레지스터에 `SYS_fork` 값이 전달되고, `T_SYSCALL` 번호의 interrupt를 발생시킵니다.
+
+우리는 interrupt를 통해 system call이 발생한다는 것을 알고 있고, 앞에서 `syscall.c`파일을 보며 설명했듯이 `syscall()` 함수를 보며 간략하게 설명했듯이 `eax`에 저장된 시스템 콜 번호를 통해, 다시 `eax`에 해당 시스템 콜을 가리키는 포인터를 저장한다는 것을 알 수 있었습니다.
+
+이를 종합하여 해당 어셈블리 코드에 대해서는 자세히 이해할 수 있을 것이고, `SYS_name`에 대한 정보는 앞에서 `syscall.h`에서 매크로로 정의했던 것을 떠올리며 `syscall.h`이 include된 이유에 대해 알 수 있습니다.
+
+그럼 `T_SYSCALL`은 무엇이고, 어디에 정의되어 있으며 해당 번호로 interrupt를 발생시켰을 때, 시스템 콜이 호출되는 이유는 무엇일까요 ?
+
+먼저 include된 `traps.h` 헤더 파일을 살펴보면 아래와 같이 `T_SYSCALL`에 대한 매크로 뿐만 아니라 더 많은 매크로들이 존재합니다.
+
+```
+// x86 trap and interrupt constants.
+
+// Processor-defined:
+#define T_DIVIDE         0      // divide error
+#define T_DEBUG          1      // debug exception
+#define T_NMI            2      // non-maskable interrupt
+#define T_BRKPT          3      // breakpoint
+#define T_OFLOW          4      // overflow
+#define T_BOUND          5      // bounds check
+#define T_ILLOP          6      // illegal opcode
+...
+
+// These are arbitrarily chosen, but with care not to overlap
+// processor defined exceptions or interrupt vectors.
+#define T_SYSCALL       64      // system call
+...
+```
+
+일단 `T_SYSCALL`은 64번으로 등록되어 있는 것을 알 수 있는데, 위의 매크로들은 무엇을 의미할까요 ?
+
+바로 앞에서 `syscall.c`에서 봤던 **trap**과 관련된 내용입니다.
+
+interrupt를 통해 시스템 콜만 호출되는 것이 아닌 `exception`을 호출하기도 합니다.
+
+예를 들어, `#define T_DIVIDE         0      // divide error`을 보면 만약 사용자가 어떤 값을 0으로 나누었을 때, `exception`을 호출하기 위해 0번으로 interrupt를 발생시키면 해당 `exception`이 수행될 수 있는 것이죠.
+
+그래서 `traps.h`에는 `system call`, `trap`, `fault`, `abort` 에 대한 여러 매크로가 존재하고 interrupt 번호에 따라 이들을 호출하게 됩니다.
+
+그럼 이제 `int $T_SYSCALL;`는 시스템 콜을 호출하는 interrupt를 발생시키는 것이구나라는 것을 이해할 수 있을 것이며, 우리가 작성한 `sys_getgpid` 시스템 콜을 유저 프로그램에서 사용하기 위해서 **해당 파일에 `SYSCALL(getgpid)` 매크로를 등록해주면** 유저 프로그램에서 `getgpid()` 함수를 호출할 때 `getgpid`라는 `name`이 전달되어 해당 시스템 콜을 호출할 수 있을 것입니다.
+
+그 과정을 정리하면 아래 이미지와 같습니다.
+
+<img width="836" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/5cd2ebc4-d03b-49ed-b530-840dc24b3edc">
+
+`open();`을 `getgpid();`로 바꾸어 생각한다면 먼저, 유저 프로그램에서 `getgpid();`를 호출하면, usys.S에 등록된 매크로를 통해 `eax`에 우리가 `syscall.h`에서 등록한 `SYS_getgpid` 시스템 콜 번호가 전달되고 시스템 콜을 호출하는 interrupt가 발생할 것입니다.
+
+그럼 `trap.c`를 통해 interrupt 정보들이 담겨 있는 테이블인 **IDT(Interrupt Descriptor Table)**를 참조하여 `trap.c`에서 앞에서 본 `syscall.c` 파일에서 설명한 `syscall()` 함수를 호출 하기 전 스택에 현재 레지스터들을 저장합니다.
+
+그 이후 이제 `syscall()` 함수를 호출하게 되면 `eax`에 시스템 콜 번호를 통해 어떤 `sys_name` 시스템 콜을 호출할지 찾아가게 되고 `getgpid()`를 유저 프로그램에서 호출했기 때문에, `sysproc.c`에 정의한 `sys_getgpid()` 시스템 콜이 호출되게 될 것입니다.
 
 ## `user.h`
 
+이제 `usys.S`에서 `sys_getgpid()`를 호출하기 위해 `sys_`뒤의 `name`을 호출해야 한다는 것을 알 수 있기 때문에 이제 유저 프로그램에서 사용할 수 있는 시스템 콜들이 선언되어 있는 `user.h` 헤더 파일에 `sys_getgpid`에서 `sys_`를 뺀 `getgpid`이름의 시스템 콜을 선언해주면 됩니다.
+
+`user.h` 파일을 보면 아래와 같이 시스템 콜들이 선언되어 있는데 바로 그 아래에 똑같이 `int getgpid(void);`를 선언해주면 되겠다고 계획할 수 있습니다.
+
+```
+// system calls
+int fork(void);
+int exit(void) __attribute__((noreturn));
+int wait(void);
+...
+```
 
 # Implement
 
