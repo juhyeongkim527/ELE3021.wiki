@@ -366,7 +366,7 @@ xv6에서 시스템 콜이 어떻게 구현되어 있는지 `syscall.c`, `syscal
 
 먼저, `syscall.h` 파일을 살펴보겠습니다. 해당 파일을 살펴보면 아래와 같은 코드가 작성되어 있고, 주석으로 *""시스템 콜 번호들"** 이라고 쓰여있습니다.
 
-'''
+```
 // System call numbers
 #define SYS_fork    1
 #define SYS_exit    2
@@ -389,7 +389,7 @@ xv6에서 시스템 콜이 어떻게 구현되어 있는지 `syscall.c`, `syscal
 #define SYS_link   19
 #define SYS_mkdir  20
 #define SYS_close  21
-'''
+```
 
 system call은 위 파일에서 볼 수 있듯이 각 시스템 콜에 할당된 번호(number)에 따라 호출되는데, 일단 이 자세한 과정은 Implement 파트에서 알아보겠습니다.
 
