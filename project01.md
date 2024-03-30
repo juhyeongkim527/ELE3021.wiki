@@ -669,7 +669,12 @@ static int (*syscalls[])(void) = {
 
 해당 코드는 파일의 26번째 줄에 위치합니다.
 
-`int getgpid(void);`
+```
+// system calls
+int fork(void);
+...
+int getgpid(void);
+```
 
 ## `usys.S`
 
@@ -677,7 +682,18 @@ static int (*syscalls[])(void) = {
 
 해당 코드는 파일의 32번째 줄에 위치합니다.
 
-`SYSCALL(getgpid)`
+```
+#define SYSCALL(name) \
+  .globl name; \
+  name: \
+    movl $SYS_ ## name, %eax; \
+    int $T_SYSCALL; \
+    ret
+
+SYSCALL(fork)
+...
+SYSCALL(getgpid)
+```
 
 ## `project01.c`
 
@@ -739,6 +755,26 @@ main(int argc, char *argv[])
 
 ## `Makefile`
 
+이제 실제로 우리가 만든 시스템 콜과 유저 프로그램을 실행시키기 위해 `Makefile`에 우리가 실행할 파일을 등록해보도록 하겠습니다.
+
+`getgpid` 시스템 콜은 새로운 파일을 생성하지 않고 `sysproc.c`에 작성해두었기 때문에 우리는 새로 만든 유저 프로그램인 `project01.c`만 등록해주면 됩니다.
+
+코드 184번째 줄과 코드 254번째 줄에서 해당 코드를 확인할 수 있습니다.
+
+```
+UPROGS=\
+	_cat\
+        ...
+	_project01\
+...
+
+EXTRA=\
+	mkfs.c ulib.c user.h cat.c echo.c forktest.c grep.c kill.c\
+	ln.c ls.c mkdir.c rm.c stressfs.c usertests.c wc.c zombie.c\
+	printf.c umalloc.c project01.c\
+	README dot-bochsrc *.pl toc.* runoff runoff1 runoff.list\
+	.gdbinit.tmpl gdbutil\
+```
 
 # Result
 
