@@ -682,11 +682,13 @@ interrupt를 통해 시스템 콜만 호출되는 것이 아닌 `exception`을 �
 
 <img width="836" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/5cd2ebc4-d03b-49ed-b530-840dc24b3edc">
 
-`open();`을 `getgpid();`로 바꾸어 생각한다면 먼저, 유저 프로그램에서 `getgpid();`를 호출하면, usys.S에 등록된 매크로를 통해 `eax`에 우리가 `syscall.h`에서 등록한 `SYS_getgpid` 시스템 콜 번호가 전달되고 시스템 콜을 호출하는 interrupt가 발생할 것입니다.
+`open();`을 `getgpid();`로 바꾸어 생각한다면 먼저, 유저 프로그램에서 `getgpid();`를 호출하면, `usys.S`에 등록된 매크로를 통해 `eax`에 우리가 `syscall.h`에서 등록한 `SYS_getgpid` 시스템 콜 번호가 전달되고 시스템 콜을 호출하는 interrupt가 발생할 것입니다.
 
 그럼 `trap.c`를 통해 interrupt 정보들이 담겨 있는 테이블인 **IDT(Interrupt Descriptor Table)**를 참조하여 `trap.c`에서 앞에서 본 `syscall.c` 파일에서 설명한 `syscall()` 함수를 호출 하기 전 스택에 현재 레지스터들을 저장합니다.
 
-그 이후 이제 `syscall()` 함수를 호출하게 되면 `eax`에 시스템 콜 번호를 통해 어떤 `sys_name` 시스템 콜을 호출할지 찾아가게 되고 `getgpid()`를 유저 프로그램에서 호출했기 때문에, `sysproc.c`에 정의한 `sys_getgpid()` 시스템 콜이 호출되게 될 것입니다.
+그럼 이후 이제 `syscall()` 함수를 호출하게 되면 `eax`에 시스템 콜 번호를 통해 어떤 `sys_name` 시스템 콜을 호출할지 찾아가게 되고 `getgpid()`를 유저 프로그램에서 호출했기 때문에, `sysproc.c`에 정의한 `sys_getgpid()` 시스템 콜이 호출되게 될 것입니다.
+
+**IDT**와 `trap.c`, 그리고 `trapasm.S`에 관해서는 세 번째 실습 시간에 다음 두 번째 프로젝트에서 쓰일 것이라고 말씀해주시기도 하셨고, 해당 내용에 대해 수업과 실습, 그리고 다음 프로젝트 때 더욱 더 정확하고 깊이 이해하여 자세한 설명을 추가하도록 하겠습니다.
 
 ## `user.h`
 
