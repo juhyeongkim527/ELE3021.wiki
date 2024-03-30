@@ -682,11 +682,13 @@ interrupt를 통해 시스템 콜만 호출되는 것이 아닌 `exception`을 �
 
 <img width="836" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/5cd2ebc4-d03b-49ed-b530-840dc24b3edc">
 
-`open();`을 `getgpid();`로 바꾸어 생각한다면 먼저, 유저 프로그램에서 `getgpid();`를 호출하면, `usys.S`에 등록된 매크로를 통해 `eax`에 우리가 `syscall.h`에서 등록한 `SYS_getgpid` 시스템 콜 번호가 전달되고 시스템 콜을 호출하는 interrupt가 발생할 것입니다.
+`open();`을 `getgpid();`로 바꾸어 과정을 설명해봅시다.
+
+먼저 유저 프로그램에서 `getgpid();`를 호출하면, `usys.S`에 등록할 `SYSCALL(getgpid)`매크로를 통해 `eax`에 우리가 `syscall.h`에서 등록한 `SYS_getgpid` 시스템 콜 번호가 전달되고 시스템 콜을 호출하는 interrupt가 발생할 것입니다.
 
 그럼 `trap.c`를 통해 interrupt 정보들이 담겨 있는 테이블인 **IDT(Interrupt Descriptor Table)** 를 참조하여 `trap.c`에서 앞에서 본 `syscall.c` 파일에서 설명한 `syscall()` 함수를 호출 하기 전 스택에 현재 레지스터들을 저장합니다.
 
-그럼 이후 이제 `syscall()` 함수를 호출하게 되면 `eax`에 시스템 콜 번호를 통해 어떤 `sys_name` 시스템 콜을 호출할지 찾아가게 되고 `getgpid()`를 유저 프로그램에서 호출했기 때문에, `sysproc.c`에 정의한 `sys_getgpid()` 시스템 콜이 호출되게 될 것입니다.
+그럼 이후 이제 `syscall()` 함수를 호출하게 되면 `eax`에 저장된 `SYS_getgpid` 시스템 콜 번호를 통해 `eax`에 우리가 `sysproc.c`에서 정의한 `sys_getgpid()` 시스템 콜을 가리키는 주소가 저장될 것이므로 성공적으로 유저 프로그램에서`sys_getgpid()` 시스템 콜이 호출되게 될 것입니다.
 
 **IDT**와 `trap.c`, 그리고 `trapasm.S`에 관해서는 세 번째 실습 시간에 다음 두 번째 프로젝트에서 쓰일 것이라고 말씀해주시기도 하셨고, 해당 내용에 대해 수업과 실습, 그리고 다음 프로젝트 때 더욱 더 정확하고 깊이 이해하여 자세한 설명을 추가하도록 하겠습니다.
 
@@ -880,9 +882,56 @@ EXTRA=\
 # Trouble Shooting 
 
 ## `pid`와 `gpid` 값
+
 앞에서 설명했듯이 `pid`가 계속 바뀌는데 `gpid`는 고정되는 이유에 대한 궁금증이 생겨서 이 궁금증을 Trouble Shooting에서 다루어 보도록 하겠습니다.
 
-이거 그냥 ppid 출력하는걸로 해결하자
+저는 해당 궁금증을 테스트해보기 위해 조부모 프로세스의 id 뿐만 아니라 부모 프로프로세스의 id도 출력하도록 `getppid()` 시스템 콜을 같은 방식으로 등록하고 `project01.c`을 수정해서 테스트 해보았습니다.
+
+`sys_getgpid` 시스템 콜의 정의와 수정한 `project01.c` 파일은 아래와 같고, 시스템 콜을 등록하는 과정은 생략하였습니다.
+
+```
+// my sys_getppid
+// return parent process id(ppid)
+int 
+sys_getppid(void)
+{
+  // current process
+  struct proc* curproc = myproc();
+  
+  // parent process 
+  struct proc* parentproc = curproc->parent;
+
+  // return ppid
+  return parentproc->pid;
+}
+```
+
+```
+#include "types.h"
+#include "stat.h"
+#include "user.h"
+
+int
+main(int argc, char *argv[])
+{
+    int studentId = 2021093518;
+    int pid = getpid();
+    int ppid = getppid();
+    int gpid = getgpid();
+    
+    printf(1, "My student id is %d\n", studentId);
+    printf(1, "My pid is %d\n", pid);
+    printf(1, "My ppid is %d\n", ppid);
+    printf(1, "My gpid is %d\n", gpid);
+    exit();
+}
+```
+
+실행 결과는 아래와 같습니다.
+
+<img width="830" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/e94e8208-8c0e-47b1-95c8-c0f9c4206655">
+
+
 
 ## `stat.h`
 
