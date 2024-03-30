@@ -744,7 +744,7 @@ main(int argc, char *argv[])
 
 이제 실행 결과를 살펴봅시다. 실행 파일인 `project01`을 생성하기 위해서는 아래의 과정을 거쳐야 합니다.
 
-1. `xv6-public` Directory로 이동하여 terminal에 'make' 입력
+1. `xv6-public` Directory로 이동하여 terminal에 `make` 입력
 
 2. terminal에 `make fs.img` 입력
 
