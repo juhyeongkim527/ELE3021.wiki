@@ -401,7 +401,7 @@ system call은 위 파일에서 볼 수 있듯이 각 시스템 콜에 할당된
 
 일단 해당 함수들은 이정도로 이해하고 나중에 중요하게 쓰이는 때가 오면 Implement에서 다시 더 깊이 설명하도록 하겠습니다. 
 
-제가 주목한 코드는 아래의 부분입니다.
+제가 주목한 코드는 아래의 부분입니다. 세 부분으로 나누어서 설명하도록 하겠습니다.
 
 ```
 extern int sys_chdir(void);
@@ -425,7 +425,13 @@ extern int sys_unlink(void);
 extern int sys_wait(void);
 extern int sys_write(void);
 extern int sys_uptime(void);
+```
 
+가장 먼저 해당 부분을 살펴보면 `extern`을 통해 반환형이 `int`인 여러 **system call**을 해당 파일에서 사용하기 위해 가져오는 것을 볼 수 있습니다.
+
+여기서 우리가 등록할 `getgpid()` 시스템 콜도 `sys_getgpid()` 형식으로 어떤 파일에 작성하여 해당 `syscall.c` 파일에 `extern int sys_getgpid(void);` 코드를 등록해주면 되겠다는 계획을 할 수 있습니다.
+
+```
 static int (*syscalls[])(void) = {
 [SYS_fork]    sys_fork,
 [SYS_exit]    sys_exit,
@@ -449,7 +455,21 @@ static int (*syscalls[])(void) = {
 [SYS_mkdir]   sys_mkdir,
 [SYS_close]   sys_close,
 };
+```
 
+다음으로 바로 아래에 위치하는 코드를 보면, `int` 형을 반환하고 `argument`를 받지 않는 `void` 타입의 함수를 가리키는 포인터를 `array` 타입으로 선언하는 `static int (*syscalls[])(void)` 변수가 보입니다. 
+
+해당 `array`는 index에 따라 위에서 `extern` 해온 함수들을 저장하는데, 예를 들어서 보면 `[SYS_fork]    sys_fork,` 처럼 `[SYS_fork]` index에 `sys_fork` 함수를 저장하는 것을 볼 수 있습니다.
+
+여기서 `SYS_fork`는 위에 `syscall.h`에서 매크로로 정의되어 있듯이 **system call numbers** 인데, 여기서는 해당 번호가 index로 쓰이는 것을 알 수 있습니다. 
+
+확인해보면 `syscall.c` 파일에 `#include "syscall.h"`로 해당 헤더 파일을 include 하는 것을 알 수 있습니다.
+
+그럼 우리도 여기서 똑같이 우리가 등록할 `sys_getgpid` 시스템 콜을 앞에서 등록하려고 계획했던 `#define SYS_getgpid 22`에 따라 해당 `syscalls` 함수 포인터 배열에 추가하면 되겠다고 계획할 수 있습니다.
+
+`[SYS_getgpid] sys_getgpid,`가 해당 코드가 될 것입니다.
+
+```
 void
 syscall(void)
 {
@@ -467,25 +487,98 @@ syscall(void)
 }
 ```
 
-해당 부분을 살펴보면 `extern`을 통해 반환형이 `int`인 여러 **system call**을 해당 파일에서 사용하기 위해 가져오는 것을 볼 수 있습니다.
+마지막으로 해당 부분을 보겠습니다.
 
-여기서 우리가 등록할 `getgpid()` 시스템 콜도 `sys_getgpid()` 형식으로 어떤 파일에 작성하여 해당 `syscall.c` 파일에 `extern int sys_getgpid(void);` 코드를 등록해주면 되겠다는 계획을 할 수 있습니다.
+이름부터 `syscall`인 것을 보아 system call을 호출하는 것과 직접적으로 연관이 된 함수라고 예상할 수 있었습니다.
 
-바로 아래의 코드를 보면, `int` 형을 반환하고 `argument`를 받지 않는 `void` 타입의 함수를 가리키는 포인터를 `array` 타입으로 선언하는 `static int (*syscalls[])(void)` 변수가 보입니다. 
+먼저 `struct proc *curproc = myproc();`에서 앞에서 설명했듯이 `curproc`를 현재 process를 가리키도록 하고, `num`에 `curproc->tf->eax`를 통해 `proc` struct에 저장된 `tf`가 가리키는 struct에 저장된 `eax`라는 `int` 형 변수를 저장합니다.
 
-해당 `array`는 index에 따라 위에서 `extern` 해온 함수들을 저장하는데, 예를 들어서 보면 `[SYS_fork]    sys_fork,` 처럼 `[SYS_fork]` index에 `sys_fork` 함수를 저장하는 것을 볼 수 있습니다.
+먼저 `tf`가 무엇인지 `proc.h`에 저장되있는 `struct proc`로 이동하여 한번 확인해봅시다.
 
-여기서 `SYS_fork`는 위에 `syscall.h`에서 매크로로 정의되어 있듯이 **system call numbers** 인데, 여기서는 해당 번호가 index로 쓰이는 것을 알 수 있습니다. 
+살펴보면, 해당 구조체 내부에 `struct trapframe *tf;        // Trap frame for current syscall`라는 코드가 존재합니다. `tf`는 `struct trapframe`을 가리키는 포인터였고, 다시 해당 `trapframe`이 어디있을까 include된 헤더 파일들부터 하나씩 찾아보니 `x86.h`라는 파일에서 `struct trapframe`에 대한 정의를 확인할 수 있었습니다.
 
-확인해보면 `syscall.c` 파일에 `#include "syscall.h"`로 해당 헤더 파일을 include 하는 것을 알 수 있습니다.
+해당 struct의 길이가 길어서 일부만 작성해보면,
 
-그럼 우리도 여기서 똑같이 우리가 등록할 `sys_getgpid` 시스템 콜을 앞에서 등록하려고 계획했던 `#define SYS_getgpid 22`에 따라 해당 `syscalls` 함수 포인터 배열에 추가하면 되겠다고 계획할 수 있습니다.
+```
+//PAGEBREAK: 36
+// Layout of the trap frame built on the stack by the
+// hardware and by trapasm.S, and passed to trap().
+struct trapframe {
+  // registers as pushed by pusha
+  uint edi;
+  uint esi;
+  uint ebp;
+  uint oesp;      // useless & ignored
+  uint ebx;
+  uint edx;
+  uint ecx;
+  uint eax;
 
-`[SYS_getgpid] sys_getgpid,`가 해당 코드가 될 것입니다.
+  // rest of trap frame
+  ushort gs;
+  ...
+};
+```
+으로 수많은 register의 정보들을 담고 있는 것을 볼 수 있고, 주석을 살펴보면, **"하드웨어나 `trapasm.S`에 의해 스택에 built되는 trap frame의 레이아웃이고 이는 `trap()` 함수에 전달된다."** 라고 되어있습니다.
 
-그럼 이제 
+**"trap"** 에 대해서는 Implement에서 자세히 살펴보고, 여기서는 레지스터의 정보를 저장하는 구조체라고 생각한 다음 원래 보고 있었던 `syscall` 함수에 대해 보면, 앞에서 보던 코드에서는 `num`에 현재 `trapframe`의 `eax`값을 저장합니다.
+
+그리고, `if(num > 0 && num < NELEM(syscalls) && syscalls[num])` 조건을 만족하면, 우리가 위에서 정의했던 `syscalls` 함수 포인터의 `num` index에 저장된 함수를 가리키는 포인터를 `eax`에 대입함을 알 수 있습니다.
+
+해당 조건에서 `NELEM`의 정의를 살펴보기 위해 include된 헤더 중 `defs.h`를 찾아가보면 아래와 같은 정의가 있습니다.
+
+```
+// number of elements in fixed-size array
+#define NELEM(x) (sizeof(x)/sizeof((x)[0]))
+```
+
+여기서 NELEM은 고정된 array의 elements 개수임을 알 수 있고, `num`이 `syscalls` 배열의 element 개수보다 작아야 함을 알 수 있습니다. 이는 당연히 `num`이 정의된 시스템 콜 번호의 범위를 넘어서면 안되기 때문이라고 예상할 수 있습니다.
+
+이를 통해 `num`에 저장된 `eax`는 우리가 `syscall.h`에서 정의한 **system call numbers**이고, 해당 number에 해당되는 시스템콜의 주소를 다시 `eax`에 대입한다는 것을 알 수 있습니다. 
+
+그럼 더 자세한 시스템 콜 호출에 대한 내용은 Implement 파트에서 알아보고 해당 파일을 통해 우리가 `getgpid()` 시스템 콜을 어떻게 등록해야 할지에 대해 계획할 수 있었습니다.
 
 ## `sysproc.c`
+
+마지막으로 `sysproc.c` 파일을 살펴보면, 우리가 `getgpid()` 시스템 콜을 어디에 작성해야할지 알 수 있습니다.
+
+해당 파일을 살펴보면 `sys_`로 시작되는 수많은 시스템콜들이 존재하고 우리가 구현할 시스템콜과 유사하지만 자신의 pid를 return하는 아래의 `sys_getpid` 시스템 콜도 존재합니다.
+
+```
+int
+sys_getpid(void)
+{
+  return myproc()->pid;
+}
+```
+
+우리는 여기서 우리가 위에서 계획한 `getgpid()` 시스템 콜의 구현을 해당 파일에 작성하면 되겠다는 것을 계획할 수 있습니다.
+
+`sysproc.c`인 만큼 프로세스의 관련된 시스템 콜이 모여있는 파일이니까요.
+
+그럼 앞에서 작성했던 코드의 내용을 `sys_getgpid`라는 이름의 함수로 시스템 콜을 작성하도록 하겠습니다. 다른 시스템 콜과의 통일성과 위에서 `syscall.c`나 `syscall.h`에도 `sys_getgpid`라는 이름으로 시스템 콜을 등록할 계획을 새웠기 때문입니다.
+
+그럼 코드는 아래와 같고, `sysproc.c` 파일의 가장 하단에 작성하였습니다.
+
+```
+// my sys_getgpid
+// return grand-parent process id(gpid)
+int 
+sys_getgpid(void)
+{
+  // current process
+  struct proc* curproc = myproc();
+  
+  // parent process 
+  struct proc* parentproc = curproc->parent;
+  
+  // grand-parent process
+  struct proc* gparentproc = parentproc->parent;
+
+  // return gpid
+  return gparentproc->pid;
+}
+```
 
 ## 유저 프로그램 구현 계획
 
