@@ -582,13 +582,34 @@ sys_getgpid(void)
 
 ## 유저 프로그램 구현 계획
 
+앞의 과정에서 프로젝트에서 구현해야 했던 `getgpid()` 시스템 콜을 `sys_getgpid`라는 이름으로 구현하는 계획까지 완료하였고, 이 시스템 콜을 `syscall.h`와 `syscall.c`에 등록하는 것까지 완료하였습니다.
+
+하지만, 유저 프로그램에서 해당 시스템 콜을 사용할 수 있도록 하는 것은 추가 과정을 더 거쳐야 합니다. 
+
+그렇지 않고 `sys_getgpid()`를 그대로 사용하면 아래처럼 오류가 발생합니다.
+
+<img width="985" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/54fef1ae-fe59-4aec-9fe2-33fb1d20d6db">
+
+2번째 실습 시간에서도 다뤘듯이 해당 파일을 유저 프로그램에서 사용하기 위해서는 `user.h` 파일과 `usys.S` 파일에 해당 시스템 콜을 추가적으로 등록해주는 것이 필요합니다.
+
+그럼 유저 프로그램에 해당 시스템 콜을 어떻게 등록해야 할지에 대해 계획해보도록 하겠ㅅ브니다.
+
+# `user.h`
+
+
+# `usys.S`
+
 
 # Implement
 
+
 # Result
+
 
 # Trouble Shooting 
 
-# 마무리
+1. 유저 프로그램에 왜 바로 못쓰는지
+
+2. pid 바뀌는거 왜그러는지
 
 
