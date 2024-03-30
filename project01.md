@@ -40,7 +40,7 @@ xv6를 설명하기 전에 먼저 컴퓨터를 사용하는 대부분의 사람�
 
 왜냐하면, 컴퓨터의 구성 요소인 수많은 하드웨어들은 0과 1이라는 수많은 전기 신호로 동작하는데 우리가 직접 각각의 하드웨어에 전기적 신호를 주면서 원하는 수행을 명령하거나 제어할 수도 없고 , 이러한 수많은 하드웨어들을 직접 관리하는 것이 현실적으로 불가능하기 때문입니다.
 
-여기서 이러한 문제를 해결해주는 **운영체제(Operating Systems)**는 사용자를 대신하여 컴퓨터의 하드웨어와 각 시스템 리소스들을 제어하고 관리하여 사용자가 컴퓨터를 쉽고 안전하게 사용할 수 있도록 도와주는 소프트웨어라고 이해할 수 있습니다.
+여기서 이러한 문제를 해결해주는 **운영체제(Operating Systems)** 는 사용자를 대신하여 컴퓨터의 하드웨어와 각 시스템 리소스들을 제어하고 관리하여 사용자가 컴퓨터를 쉽고 안전하게 사용할 수 있도록 도와주는 소프트웨어라고 이해할 수 있습니다.
 
 운영체제에는 우리가 평소에 익히 알고 있는 _Windows_ 운영체제, _macOS_ 운영체제 뿐만 아니라 _유닉스(Unix)_, _리눅스(Linux)_ 등 수많은 운영체제가 존재합니다.
 
@@ -321,7 +321,7 @@ struct proc {
 
 `struct cpu`에서 우리가 주목할 점은 `struct proc *proc;           // The process running on this cpu or null` 코드입니다.
 
-우리가 앞에서 `proc.c` 파일을 보며 예상했듯이 `struct cpu`에는 **현재 cpu에서 running 중인 process가 저장된 `struct proc *proc`가 존재한다는 것을 확인할 수 있고,
+우리가 앞에서 `proc.c` 파일을 보며 예상했듯이 `struct cpu`에는 **현재 cpu에서 running 중인 process가 저장된** `struct proc *proc`가 존재한다는 것을 확인할 수 있고,
 
 앞에서 예상했듯이 `struct proc`는 process의 다양한 정보를 담고 있는 구조체임을 확인할 수 있고, 아래와 같이 여기에는 현재 프로세스의 **pid와 parent process의 정보**가 존재함을 알 수 있습니다.
 
@@ -332,9 +332,9 @@ struct proc *parent;         // Parent process
 
 이제 우리가 구현할 `getgpid()` 시스템 콜에 대한 충분한 구현 계획을 설립할 수 있는 단계가 되었습니다.
 
-1. 먼저, 현재 process의 정보를 담고 있는 `struct proc` 구조체를 가리키는 point 변수(`struct proc * p)를 return하는 함수인 `myproc()` 를 호출하여 현재 process의 정보를 저장합니다. 
+1. 먼저, 현재 process의 정보를 담고 있는 `struct proc` 구조체를 가리키는 point 변수(`struct proc * p`)를 return하는 함수인 `myproc()` 를 호출하여 현재 process의 정보를 저장합니다. 
 
-2. 현재 process의 정보를 저장하는 코드를 작성하면 `struct proc *curproc = myproc();` 로 작성할 수 있고, parent process는 `sturct proc`에 `struct proc * parent*가 존재하기 때문에, 이를 통해 접근할 수 있기 때문에 `struct proc *parentproc = curproc->parent;`로 저장할 수 있습니다.
+2. 현재 process의 정보를 저장하는 코드를 작성하면 `struct proc *curproc = myproc();` 로 작성할 수 있고, parent process는 `sturct proc`에 `struct proc * parent`로 존재하기 때문에, 이를 통해 부모 프로세스를 받아오는 코드를 작성하면 `struct proc *parentproc = curproc->parent;`로 저장할 수 있습니다.
 
 3. 그럼 마지막으로 조부모 프로세스를 저장하기 위해 `struct proc *gparentproc = parentproc->parent;`를 통해 앞에서 구한 parent process의 parent process를 저장합니다.
 
@@ -679,7 +679,7 @@ static int (*syscalls[])(void) = {
 
 이제 실행 결과를 출력할 유저 프로그램에 대해 설명하도록 하겠습니다.
 
-프로젝트에서 요구하는 유저 프로그램의 실행 파일에서는 **자신의 학번**, **`pid`**, **`gpid`**를 출력하는 것입니다.
+프로젝트에서 요구하는 유저 프로그램의 실행 파일에서는 **자신의 학번**, **`pid`**, **`gpid`** 를 출력하는 것입니다.
 
 학번은 `int studentId` 변수에, `pid`는 `int pid` 변수에, `gpid`는 `int gpid` 변수에 저장하면 될 것이고, `getpid()`는 유저 프로그램에서 사용할 수 있도록 이미 xv6에서 `user.h`와 `usys.S`에 등록되어 있고, `getgpid()`도 우리가 위에서 유저 프로그램에서 사용할 수 있도록 등록했기 때문에 해당 시스템 콜을 통해 값을 Return 해올 수 있을 것입니다.
 
