@@ -596,10 +596,11 @@ sys_getgpid(void)
 
 그럼 유저 프로그램에 해당 시스템 콜을 어떻게 등록해야 할지에 대해 계획해보도록 하겠습니다.
 
-## `user.h`
-
-
 ## `usys.S`
+
+해당 
+
+## `user.h`
 
 
 # Implement
@@ -707,31 +708,6 @@ SYSCALL(getgpid)
 
 그리고 `user.h` 와 xv6의 `printf.c` 파일을 보면 `printf` 함수에서 첫 번째 `argument`로 `int fd`를 가지기 때문에 화면에 출력해주기 위해서는 표준 출력을 나타내는 STDOUT file-descriptor **"1"** 을 보내면 됩니다. 이후 파일 포맷은 c언어에서 사용하는 `libc`의 `printf`와 동일하게 사용하면 됩니다.
 
-그리고 사실 두 번째 실습에서 시스템 콜을 등록하고 유저 프로그램에 사용할 때, `#include "stat.h"` 코드를 작성하였는데 해당 헤더 파일을 include 하는 이유에 대해 궁금증이 발생했습니다. 
-
-`stat.h` 파일을 살펴보면, 아래와 같습니다.
-```
-#define T_DIR  1   // Directory
-#define T_FILE 2   // File
-#define T_DEV  3   // Device
-
-struct stat {
-  short type;  // Type of file
-  int dev;     // File system's disk device
-  uint ino;    // Inode number
-  short nlink; // Number of links to file
-  uint size;   // Size of file in bytes
-};
-```
-
-해당 파일은 `stat` 구조체를 정의하고 매크로를 통해 파일 정보를 정의해둔 헤더 파일인 것 같아서 크게 용도를 찾아내지는 못했습니다.
-
-구글링을 하며 _stack overflow_ 사이트에 비슷한 질문이 있어서 찾아봤을 때, 답변을 통해 제가 추측한 사용 목적은 아래와 같습니다. [stack overflow링크](https://stackoverflow.com/questions/70410572/what-is-the-use-of-stat-h-in-cat-c-file-of-the-xv6-os)
-
-`user.h` 파일에서 `int stat(const char*, struct stat*);`와 같이 `struct stat*`를 사용하는데, `defs.h`를 include 해준 이유도 `uint`라는 타입을 사용하기 위해서였던 것처럼 해당 `stat.h` 파일도 같은 이유라고 추측하였습니다.
-
-하지만, `defs.h` 파일을 include 하지 않은 채로 `make`를 했을 때는 오류가 발생하는 반면 `stat.h` 파일을 include 하지 않은 채로 `make`를 했을 때는 오류가 발생하지 않는 것에 대해서는 아직 명확한 해결을 하지 못하여 계속 수업을 듣고 xv6에 대해 추가적인 프로젝트를 진행하며 공부할 계획입니다.
-
 그럼 작성한 유저 프로그램인 `project01.c`의 코드를 아래에 보여드리고 다음으로 넘어가도록 하겠습니다.
 
 ```
@@ -802,8 +778,40 @@ EXTRA=\
 
 # Trouble Shooting 
 
+## `pid`와 `gpid` 값
 앞에서 설명했듯이 `pid`가 계속 바뀌는데 `gpid`는 고정되는 이유에 대한 궁금증이 생겨서 이 궁금증을 Trouble Shooting에서 다루어 보도록 하겠습니다.
 
 이거 그냥 ppid 출력하는걸로 해결하자
 
+## `stat.h`
 
+Implement에서 `project01.c` 소스 파일을 작성하는 과정에서 두 번째 실습에서 유저 프로그램을 작성하는 부분의 내용을 참고하였는데, 해당 실습에서는 `include "stat.h"`를 통해 `stat.h` 헤더 파일을 include하였습니다.
+
+그런데 해당 `stat.h` 파일을 include 해주는 이유가 무엇인지 궁금증이 생겼습니다.
+
+`stat.h` 파일을 살펴보면, 아래와 같습니다.
+```
+#define T_DIR  1   // Directory
+#define T_FILE 2   // File
+#define T_DEV  3   // Device
+
+struct stat {
+  short type;  // Type of file
+  int dev;     // File system's disk device
+  uint ino;    // Inode number
+  short nlink; // Number of links to file
+  uint size;   // Size of file in bytes
+};
+```
+
+해당 파일은 `stat` 구조체를 정의하고 매크로를 통해 파일 정보를 정의해둔 헤더 파일인 것 같은데, 정확히 해당 파일의 목적에 대해서는 찾아보아도 확실히 이해할 수는 없었습니다.
+
+구글링을 하며 _stack overflow_ 사이트에 비슷한 질문이 있어서 찾아봤을 때, 답변을 통해 제가 추측한 사용 목적은 아래와 같습니다. [stack overflow링크](https://stackoverflow.com/questions/70410572/what-is-the-use-of-stat-h-in-cat-c-file-of-the-xv6-os)
+
+`user.h` 파일에서 `int stat(const char*, struct stat*);`와 같이 `struct stat*`를 사용하는데, `types.h`를 include 해준 이유도 `uint`라는 타입을 사용하기 위해서였던 것처럼 해당 `stat.h` 파일도 같은 이유라고 추측하였습니다.
+
+하지만, 아래와 같이 `types.h` 파일을 include 하지 않은 채로 `make fs.img`를 했을 때는 `uint` 타입을 찾지 못해서 오류가 발생하는 반면 `stat.h` 파일을 include 하지 않은 채로 `make`를 했을 때는 오류가 발생하지 않는 것에 대해서는 아직 명확한 이해를 하지 못하였습니다. 
+
+<img width="598" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/799a5047-2b3f-41b2-ba9d-76ee14b234c1">
+
+앞으로 계속 수업과 실습을 듣고 운영체제와 xv6에 대해 더 깊이 공부를 하고 추가적인 프로젝트를 진행하며 더욱 `stat.h`파일 뿐만 아니라 나머지 `xv6-public` 디렉토리에 존재하는 파일들을 완전히 이해할 수 있도록 노력하겠습니다.
