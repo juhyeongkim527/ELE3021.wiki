@@ -544,6 +544,8 @@ struct trapframe {
 
 해당 파일을 살펴보면 `sys_`로 시작되는 수많은 시스템콜들이 존재하고 우리가 구현할 시스템콜과 유사하지만 자신의 pid를 return하는 아래의 `sys_getpid` 시스템 콜도 존재합니다.
 
+이 시스템 콜을 통해 유저 프로그램에서 실행 중인 프로세스의 `pid`를 출력하는 것은 대신할 수 있을 것이므로 반가운 시스템 콜이고, 우리가 구현할 `sys_getgpid` 시스템 콜에도 많은 도움을 줄 수 있을 것입니다.
+
 ```
 int
 sys_getpid(void)
@@ -552,7 +554,7 @@ sys_getpid(void)
 }
 ```
 
-우리는 여기서 우리가 위에서 계획한 `getgpid()` 시스템 콜의 구현을 해당 파일에 작성하면 되겠다는 것을 계획할 수 있습니다.
+해당 시스템 콜의 내용을 통해 우리는 여기서 우리가 위에서 계획한 `getgpid()` 시스템 콜의 구현이 잘 계획되었다고 알 수 있고 해당 파일에 작성하면 되겠다는 것을 계획할 수 있습니다.
 
 `sysproc.c`인 만큼 프로세스의 관련된 시스템 콜이 모여있는 파일이니까요.
 
@@ -673,10 +675,63 @@ static int (*syscalls[])(void) = {
 
 해당 코드는 파일의 <>번째 줄에 위치합니다.
 
-## `project01.c
+## `project01.c`
 
 이제 실행 결과를 출력할 유저 프로그램에 대해 설명하도록 하겠습니다.
 
+프로젝트에서 요구하는 유저 프로그램의 실행 파일에서는 **자신의 학번**, **`pid`**, **`gpid`**를 출력하는 것입니다.
+
+학번은 `int studentId` 변수에, `pid`는 `int pid` 변수에, `gpid`는 `int gpid` 변수에 저장하면 될 것이고, `getpid()`는 유저 프로그램에서 사용할 수 있도록 이미 xv6에서 `user.h`와 `usys.S`에 등록되어 있고, `getgpid()`도 우리가 위에서 유저 프로그램에서 사용할 수 있도록 등록했기 때문에 해당 시스템 콜을 통해 값을 Return 해올 수 있을 것입니다.
+
+그 전에 우리가 정의한 시스템 콜 뿐만 아니라 평소 c언어에서 사용하던 `printf` 함수를 사용하기 위해 `#include "user.h"`와 `user.h`에서 `uint` 타입을 사용하기 때문에 이 타입이 정의되어 있는 `types.h` 헤더 파일도 `#include "types.h"`를 해줍니다.
+
+그리고 `user.h` 와 xv6의 `printf.c` 파일을 보면 `printf` 함수에서 첫 번째 `argument`로 `int fd`를 가지기 때문에 화면에 출력해주기 위해서는 표준 출력을 나타내는 STDOUT file-descriptor **"1"** 을 보내면 됩니다. 이후 파일 포맷은 c언어에서 사용하는 `libc`의 `printf`와 동일하게 사용하면 됩니다.
+
+그리고 사실 두 번째 실습에서 시스템 콜을 등록하고 유저 프로그램에 사용할 때, `#include "stat.h"` 코드를 작성하였는데 해당 헤더 파일을 include 하는 이유에 대해 궁금증이 발생했습니다. 
+
+`stat.h` 파일을 살펴보면, 아래와 같습니다.
+```
+#define T_DIR  1   // Directory
+#define T_FILE 2   // File
+#define T_DEV  3   // Device
+
+struct stat {
+  short type;  // Type of file
+  int dev;     // File system's disk device
+  uint ino;    // Inode number
+  short nlink; // Number of links to file
+  uint size;   // Size of file in bytes
+};
+```
+
+해당 파일은 `stat` 구조체를 정의하고 매크로를 통해 파일 정보를 정의해둔 헤더 파일인 것 같아서 크게 용도를 찾아내지는 못했습니다.
+
+구글링을 하며 _stack overflow_ 사이트에 비슷한 질문이 있어서 찾아봤을 때, 답변을 통해 제가 추측한 사용 목적은 아래와 같습니다. [stack overflow링크](https://stackoverflow.com/questions/70410572/what-is-the-use-of-stat-h-in-cat-c-file-of-the-xv6-os)
+
+`user.h` 파일에서 `int stat(const char*, struct stat*);`와 같이 `struct stat*`를 사용하는데, `defs.h`를 include 해준 이유도 `uint`라는 타입을 사용하기 위해서였던 것처럼 해당 `stat.h` 파일도 같은 이유라고 추측하였습니다.
+
+하지만, `defs.h` 파일을 include 하지 않은 채로 `make`를 했을 때는 오류가 발생하는 반면 `stat.h` 파일을 include 하지 않은 채로 `make`를 했을 때는 오류가 발생하지 않는 것에 대해서는 아직 명확한 해결을 하지 못하여 계속 수업을 듣고 xv6에 대해 추가적인 프로젝트를 진행하며 공부할 계획입니다.
+
+그럼 작성한 유저 프로그램인 `project01.c`의 코드를 아래에 보여드리고 다음으로 넘어가도록 하겠습니다.
+
+```
+#include "types.h"
+#include "stat.h"
+#include "user.h"
+
+int
+main(int argc, char *argv[])
+{
+    int studentId = 2021093518;
+    int pid = getpid();
+    int gpid = getgpid();
+
+    printf(1, "My student id is %d\n", studentId);
+    printf(1, "My pid is %d\n", pid);
+    printf(1, "My gpid is %d\n", gpid);
+    exit();
+}
+```
 
 ## `Makefile`
 
@@ -693,13 +748,15 @@ static int (*syscalls[])(void) = {
 
 해당 순서를 마치면 이제 xv6가 부팅됩니다. xv6에 존재하는 `ls` 명령어를 통해 파일 리스트를 살펴보면, 아래에 `project01` 실행 파일이 보이고 이제 `./project01`을 통해 실행해보면 아래의 결과가 출력됩니다.
 
-<실행 결과 이미지>
+<img width="967" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/24e898bc-6237-4f28-9bc1-c4fa6ef2ff1b">
 
 근데 아래의 결과를 보면 과제 명세서의 예시와 다르게 `pid`가 4가 나오고 `gpid`는 1이 나오는 것을 알 수 있습니다.
 
 다시 한번 `./project01`을 입력하면, `pid`가 5가 나오고 `gpid`는 여전히 1인 것을 알 수 있습니다.
 
 그리고 `ls`를 입력 후 `./project01`을 입력하면 `pid`가 7이 나오고 `gpid`는 여전히 1인 것을 알 수 있습니다.
+
+<img width="428" alt="image" src="https://github.com/juhyeongkim527/ELE3021/assets/138116436/2dba0eb0-8cf6-47ab-aa0b-cc9b944cc0e5">
 
 `ls`도 하나의 process이기 때문에 생성할 때 마다 `fork()` 콜으로 프로세스가 생성되고 `./project`가 생성될 때마다도 `fork()` 콜을 통해 프로세스가 생성되서 그럴 것이라고 예상할 수 있습니다. 이에 대해서 Trouble Shooting에서 더 자세히 설명해보도록 하겠습니다.
 
