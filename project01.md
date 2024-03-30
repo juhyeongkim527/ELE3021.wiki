@@ -602,14 +602,111 @@ sys_getgpid(void)
 
 # Implement
 
+이제 Design에서 설명하며 세웠던 구현 계획을 바탕으로 `sysproc.c`, `syscall.c`, `syscall.h`, `user.h`, `usys.S`에 시스템 콜을 등록하고 `project01.c`라는 실행 파일을 생성할 소스 코드를 작성하여 xv6에서 해당 유저 프로그램이 컴파일 될 수 있도록 `Makefile`을 수정한 내용을 설명하도록 하겠습니다.
+
+## `sysproc.c`
+
+이번 시스템 콜은 간단했기 때문에 Design 파트에서 이미 구현 계획을 세우며 구현까지 끝내버려서 구현한 `sys_getgpid()` 시스템 콜의 내용만 보여드리고 넘어가도록 하겠습니다.
+
+해당 코드는 파일의 <>번째 줄에 위치합니다.
+
+```
+// my sys_getgpid
+// return grand-parent process id(gpid)
+int 
+sys_getgpid(void)
+{
+  // current process
+  struct proc* curproc = myproc();
+  
+  // parent process 
+  struct proc* parentproc = curproc->parent;
+  
+  // grand-parent process
+  struct proc* gparentproc = parentproc->parent;
+
+  // return gpid
+  return gparentproc->pid;
+}
+```
+
+## `syscall.c`
+
+해당 파일도 위의 `syscall.c`와 마찬가지로 이미 Design에서 구현 계획과 함께 구현에 대한 설명이 다 되었기 때문에 작성된 코드를 다시 보여드린 후 넘어가도록 하겠습니다. 
+
+해당 코드는 파일의 <>번째 줄과 <>번째 줄에 위치합니다.
+```
+extern int sys_getgpid(void);
+...
+static int (*syscalls[])(void) = {
+[SYS_fork]    sys_fork,
+[SYS_exit]    sys_exit,
+...
+[SYS_getgpid] sys_getgpid,
+};
+```
+
+## `syscall.h`
+
+해당 파일도 마찬가지로 이미 Design에서 구현 계획과 함께 구현에 대한 설명이 다 되었기 때문에 작성된 코드를 다시 보여드린 후 넘어가도록 하겠습니다. 
+
+해당 코드는 파일의 <>번째 줄에 위치합니다.
+```
+// System call numbers
+#define SYS_fork    1
+#define SYS_exit    2
+...
+#define SYS_close  21
+#define SYS_getgpid 22
+```
+
+## `user.h`
+
+해당 파일도 마찬가지로 이미 Design에서 구현 계획과 함께 구현에 대한 설명이 다 되었기 때문에 작성된 코드를 다시 보여드린 후 넘어가도록 하겠습니다. 
+
+해당 코드는 파일의 <>번째 줄에 위치합니다.
+
+
+## `usys.S`
+
+해당 파일도 마찬가지로 이미 Design에서 구현 계획과 함께 구현에 대한 설명이 다 되었기 때문에 작성된 코드를 다시 보여드린 후 넘어가도록 하겠습니다. 
+
+해당 코드는 파일의 <>번째 줄에 위치합니다.
+
+## `project01.c
+
+이제 실행 결과를 출력할 유저 프로그램에 대해 설명하도록 하겠습니다.
+
+
+## `Makefile`
+
 
 # Result
 
+이제 실행 결과를 살펴봅시다. 실행 파일인 `project01`을 생성하기 위해서는 아래의 과정을 거쳐야 합니다.
+
+1. `xv6-public` Directory로 이동하여 terminal에 'make' 입력
+
+2. terminal에 `make fs.img` 입력
+
+3. 터미널에 `./bootxv6.sh` 입력
+
+해당 순서를 마치면 이제 xv6가 부팅됩니다. xv6에 존재하는 `ls` 명령어를 통해 파일 리스트를 살펴보면, 아래에 `project01` 실행 파일이 보이고 이제 `./project01`을 통해 실행해보면 아래의 결과가 출력됩니다.
+
+<실행 결과 이미지>
+
+근데 아래의 결과를 보면 과제 명세서의 예시와 다르게 `pid`가 4가 나오고 `gpid`는 1이 나오는 것을 알 수 있습니다.
+
+다시 한번 `./project01`을 입력하면, `pid`가 5가 나오고 `gpid`는 여전히 1인 것을 알 수 있습니다.
+
+그리고 `ls`를 입력 후 `./project01`을 입력하면 `pid`가 7이 나오고 `gpid`는 여전히 1인 것을 알 수 있습니다.
+
+`ls`도 하나의 process이기 때문에 생성할 때 마다 `fork()` 콜으로 프로세스가 생성되고 `./project`가 생성될 때마다도 `fork()` 콜을 통해 프로세스가 생성되서 그럴 것이라고 예상할 수 있습니다. 이에 대해서 Trouble Shooting에서 더 자세히 설명해보도록 하겠습니다.
 
 # Trouble Shooting 
 
-1. 유저 프로그램에 왜 바로 못쓰는지
+앞에서 설명했듯이 `pid`가 계속 바뀌는데 `gpid`는 고정되는 이유에 대한 궁금증이 생겨서 이 궁금증을 Trouble Shooting에서 다루어 보도록 하겠습니다.
 
-2. pid 바뀌는거 왜그러는지
+이거 그냥 ppid 출력하는걸로 해결하자
 
 
