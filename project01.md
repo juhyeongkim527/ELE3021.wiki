@@ -686,11 +686,13 @@ interrupt를 통해 시스템 콜만 호출되는 것이 아닌 `exception`을 �
 
 user program에서 호출하는 `open();`을 `getgpid();`로 바꾸어 과정을 설명해봅시다.
 
-먼저 유저 프로그램에서 `getgpid();`를 호출하면, `usys.S`에 등록할 `SYSCALL(getgpid)`매크로를 통해 `eax`에 우리가 `syscall.h`에서 등록한 `SYS_getgpid` 시스템 콜 번호가 전달되고 시스템 콜을 호출하는 interrupt가 발생할 것입니다.
+1. 먼저 유저 프로그램에서 `getgpid();`를 호출하면, `usys.S`에 등록할 `SYSCALL(getgpid)`매크로를 통해 `eax`에 우리가 `syscall.h`에서 등록한 `SYS_getgpid` 시스템 콜 번호가 전달되고 시스템 콜을 호출하는 interrupt가 발생할 것입니다.
 
-그럼 `trap.c`를 통해 interrupt 정보들이 담겨 있는 테이블인 **IDT(Interrupt Descriptor Table)** 를 참조하여 `trap.c`에서 앞에서 본 `syscall.c` 파일에서 설명한 `syscall()` 함수를 호출 하기 전 스택에 현재 레지스터들을 저장합니다.
+2. 그럼 `trap.c`를 통해 interrupt 정보들이 담겨 있는 테이블인 **IDT(Interrupt Descriptor Table)** 를 참조하여 `trap.c`에서 앞에서 본 `syscall.c` 파일에서 설명한 `syscall()` 함수를 호출 하기 전 스택에 현재 레지스터들을 저장합니다.
 
-그럼 이후 이제 `trap.c`에서 `syscall()` 함수를 호출하게 되면 앞에서 설명했듯이 `eax`에 저장된 `SYS_getgpid` 시스템 콜 번호를 통해 우리가 `sysproc.c`에서 정의한 `sys_getgpid()` 시스템 콜을 가리키는 주소가 저장될 것이므로 성공적으로 유저 프로그램에서 `sys_getgpid()` 시스템 콜이 호출되게 될 것입니다.
+3. 이후 `vector64` 어셈블리 코드에서, 시스템 콜 번호인 `"64"`번을 스택에 `push`하고 `alltraps`로 점프하여 `trapasm.S` 파일에서 `call trap`을 수행하면 `trap.c` 파일의 `trap()` 함수로 이동합니다.
+
+4. 그럼 이후 이제 `trap.c` 파일의 `trap()` 함수에서 `syscall()` 함수를 호출하게 되면 앞에서 설명했듯이 `eax`에 저장된 `SYS_getgpid` 시스템 콜 번호를 통해 우리가 `sysproc.c`에서 정의한 `sys_getgpid()` 시스템 콜을 가리키는 주소가 저장될 것이므로 성공적으로 유저 프로그램에서 `sys_getgpid()` 시스템 콜이 호출되게 될 것입니다.
 
 **IDT**와 `trap.c`, 그리고 `trapasm.S`에 관해서는 세 번째 실습 시간에 다음 두 번째 프로젝트에서 쓰일 것이라고 말씀해주시기도 하셨고, 해당 내용에 대해 수업과 실습, 그리고 다음 프로젝트 때 더욱 더 정확하고 깊이 이해하여 자세한 설명을 추가하도록 하겠습니다.
 
