@@ -1,4 +1,4 @@
-# Introduce 
+# Introduction
 
 **Project 01** 에서는 **xv6** Operating Systems 에서 **system call**에 대해 더 자세히 이해하기 위해, 부모 프로세스(parent process)의 부모 프로세스인 조부모 프로세스(grand-parent process)를 출력하는 `getgpid()` 시스템 콜을 구현하는 것을 목표로 합니다. 
 
